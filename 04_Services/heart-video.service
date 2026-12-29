@@ -1,0 +1,18 @@
+[Unit]
+Description=Kino heartbeat and speech display
+After=graphical-session.target pipewire.service pipewire-pulse.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/kino-view/voice
+ExecStart=%h/kino-view/env/bin/python -u heart_display.py
+Environment=OPENBLAS_NUM_THREADS=1
+Environment=SDL_VIDEODRIVER=x11
+Environment=PYGAME_HIDE_SUPPORT_PROMPT=1
+UMask=0077
+ExecStopPost=/usr/bin/rm -f %t/kino-wave.sock
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

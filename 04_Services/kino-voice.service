@@ -1,0 +1,18 @@
+[Unit]
+Description=Kino hands-free voice assistant
+After=pipewire.service wireplumber.service
+Wants=pipewire.service wireplumber.service
+
+[Service]
+WorkingDirectory=%h/kino-view/voice
+ExecStart=%h/kino-view/voice/venv/bin/python -u kino_voice.py
+Environment=OPENBLAS_NUM_THREADS=1
+Environment=KINO_SILENCE_SECONDS=30
+UMask=0077
+Restart=on-failure
+RestartSec=4
+NoNewPrivileges=yes
+TimeoutStopSec=4
+
+[Install]
+WantedBy=default.target

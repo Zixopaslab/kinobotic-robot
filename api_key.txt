@@ -1,0 +1,88 @@
+KINOBOTIC  |  Astra 6.3 vision setup
+
+This public file contains instructions only. Never paste a key here, into
+GitHub, a screenshot, a dashboard form or a chat. Each builder uses their
+own OpenAI API project. The Pi reads a private file outside this checkout.
+
+1. Prepare the camera
+   Follow README.md through the local dashboard test. Open the SSH tunnel,
+   visit http://127.0.0.1:8765/ and verify that the camera image is live.
+   Local Face and Detect modes work without any OpenAI credentials.
+
+2. Create a project key
+   Sign in to https://platform.openai.com/ and select your organization and
+   project. Set up API billing, check usage limits and confirm the project
+   can use gpt-6.3-astra with the Responses API. A ChatGPT subscription does
+   not provide API credits. Review the current pricing before testing.
+   https://platform.openai.com/settings/organization/billing/overview
+   https://developers.openai.com/api/docs/models/gpt-6.3-astra
+
+   Open https://platform.openai.com/api-keys and create a new secret key for
+   this project. Give it a descriptive name such as Kino Pi. Grant access to
+   create Responses. Copy the secret value once into a password manager.
+   A tracking ID, project ID or key name will not work.
+
+3. Store it on the Pi
+   Open an interactive terminal as the same Linux user that runs kino-view.
+   Run this command on the Pi.
+
+       python3 ~/kino-view/setup_key.py
+
+   Paste the secret at the hidden prompt and press Enter. No characters
+   should appear. Windows users who have configured SSH can instead run
+   03_Tools/Astra-Key.cmd using the same KINO_HOST as Open-Kino.cmd.
+
+   The helper saves ~/.config/kino-view/openai.key with mode 600 and uses
+   an atomic replacement. Check permissions without printing the contents.
+
+       stat -c '%a %n' ~/.config/kino-view/openai.key
+
+   Expected mode is 600. A file readable by group or others is rejected.
+   If no file exists the server can read OPENAI_API_KEY from its process
+   environment. Avoid putting secrets in service definitions or shell history.
+
+4. Verify the setup without sending an image
+   Run on the Pi with the dashboard service running.
+
+       curl -fsS http://127.0.0.1:8765/astra/status
+
+   Look for configured=true and model gpt-6.3-astra. This checks only local
+   key availability. It does not validate the secret, model access or credit.
+
+5. Test one image
+   Aim at an ordinary object in a scene you have permission to share.
+   Select Astra on the dashboard, use the single-frame option, type a
+   question and press Analyze frame. This is a paid request. The Python
+   server sends a JPEG and your question to https://api.openai.com/v1/responses
+   with store=false. The server reads the answer and optional object boxes
+   and returns them to the dashboard. Boxes are estimates. The five-frame
+   option sends multiple requests. Leave at least five seconds between tests.
+
+6. Optional voice access
+   Follow 02_Dashboard/voice/README.md to install local wake detection and
+   configure gpt-realtime. Active voice conversations send audio to OpenAI
+   and can incur separate charges. Web search can also incur charges.
+   Without the marker below, spoken visual questions use local labels only.
+   To allow one fresh snapshot per spoken visual query, run on the Pi
+
+       touch ~/kino-view/voice/allow-voice-snapshots
+
+   Revoke that permission at any time with
+
+       rm -f ~/kino-view/voice/allow-voice-snapshots
+
+7. Troubleshooting and rotation
+   Missing key or 401 — check the service user, file mode and secret value.
+   Rerun setup_key.py and confirm replacement if needed.
+   403 or model unavailable — verify project permissions and model access.
+   429 — wait for the local cooldown, then check project rate limits, API
+   billing and credit. A local configured flag cannot confirm credit.
+   Stale frame — return to live Astra mode and capture a new frame.
+   If a secret is exposed, revoke it at the API keys page immediately,
+   review usage, then generate and install a replacement. Deleting a file
+   from the latest Git commit does not remove the secret from history.
+
+Reference
+https://developers.openai.com/api/docs/quickstart
+https://developers.openai.com/api/docs/guides/images-vision
+https://platform.openai.com/usage

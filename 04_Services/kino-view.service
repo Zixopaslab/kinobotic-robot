@@ -1,0 +1,16 @@
+[Unit]
+Description=Kino local camera and tracking
+After=default.target
+StartLimitBurst=3
+StartLimitIntervalSec=45
+
+[Service]
+WorkingDirectory=%h/kino-view
+ExecStart=%h/kino-view/env/bin/python -u app.py
+Restart=on-failure
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=3
+Environment=OPENBLAS_NUM_THREADS=1
+Environment=LIBCAMERA_LOG_LEVELS=*:WARN
+UMask=0077

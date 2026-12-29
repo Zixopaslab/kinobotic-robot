@@ -1,0 +1,37 @@
+# Runtime secrets and machine state
+.env*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.token
+*.secret
+*credentials*
+.ssh/
+.config/
+*.sock
+*.pcm
+*.wav
+*.mp4
+*.yuv
+*.jpg
+*.jpeg
+*.log
+*.zip
+*.onnx
+allow-voice-snapshots
+last-intro-boot
+muted
+vosk-model*/
+__pycache__/
+*.pyc
+venv/
+env/
+.venv/
+build/
+head
+.DS_Store
+~$*
+.vscode/
+# api_key.txt is a PUBLIC guide. Store actual keys only outside this repo.

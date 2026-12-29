@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kino · Camera & voice</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--mint:#85efc2;--edge:#303637;--muted:#acb6b5}
+body{margin:0;background:#101415;color:#f4f7f6;font:15px/1.5 system-ui,sans-serif}
+main{width:min(1420px,94%);margin:auto}
+header,.row,.foot,.brand,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:80px;border-bottom:1px solid var(--edge)}
+.brand{font-size:24px;letter-spacing:-1px;font-weight:700}
+.brand svg{color:var(--mint)}
+small,.meta,.eyebrow{font:12px/1.5 ui-monospace,Consolas,monospace;letter-spacing:.07em;color:var(--muted)}
+h1{font-size:clamp(26px,3vw,38px);letter-spacing:-.045em;font-weight:550;margin:28px 0 20px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:22px;align-items:start}
+.stage,aside{background:#191e20;border:1px solid var(--edge);border-radius:18px;overflow:hidden}
+canvas{display:block;width:100%;background:#090c0d}
+#frame{position:relative}
+#notice{position:absolute;inset:0;background:#0d1011b0;place-items:center;display:grid;text-align:center;padding:20px}
+#notice:empty{display:none}
+.foot{padding:14px 18px;flex-wrap:wrap}
+aside{padding:23px}
+button{cursor:pointer;border:1px solid #3b4445;background:#232a2b;border-radius:10px;color:inherit;font:inherit;font-weight:550;padding:11px 13px}
+button:hover{border-color:#9cb6b1}
+button:disabled{opacity:.42;cursor:default}
+button.active{background:#203f36;color:var(--mint);border-color:#538a76}
+.tabs{display:flex;gap:6px;margin-top:13px}
+.tabs button{flex:1;padding:10px 5px;font-size:14px}
+p{color:var(--muted);font-size:14px;margin:12px 0}
+hr{border:none;border-top:1px solid var(--edge);margin:22px 0}
+#arm{background:var(--mint);color:#10271d;border:0;width:100%;margin-top:16px}
+#startPose select,#setPose{width:100%;margin-top:8px}
+#stop{width:100%;margin-top:10px;color:#ffafa8;background:#352424;border-color:#6b4141}
+#stop.on{background:#fd9188;color:#280d0c}
+#status{color:var(--mint)}
+#live:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:9px}
+#live.on{color:var(--mint)}
+#msg{color:#ffd19c}
+details{margin-top:18px;color:var(--muted);font-size:14px}
+summary{cursor:pointer}
+.actions button{font-size:13px;flex:1}
+#rotate{padding:6px 10px;font-size:13px}
+select{font:inherit;color:inherit;background:#232a2b;border:1px solid #3b4445;padding:6px;border-radius:8px}
+#stepRow{margin-top:10px}
+#jog{margin:12px 0 8px}
+#jog button{font-size:16px;touch-action:none;user-select:none;-webkit-touch-callout:none}
+#jog button:active{background:#85efc2;color:#10271d}
+#position{display:block;white-space:pre-line;text-align:left;color:var(--mint)}
+#calInfo{color:#ffd19c;font-size:13px;margin:8px 0}
+#calibrate{accent-color:var(--mint)}
+#mark{font-size:13px;margin:8px 0;width:100%}
+@media(max-width:930px){.grid{grid-template-columns:1fr}header{height:64px}main{padding-bottom:25px}h1{margin:17px 0}aside{padding:18px}}
+[hidden]{display:none!important}
+#threshold{width:100%;accent-color:#77cfff}
+#found .row{min-height:36px;padding:4px 10px;border-bottom:1px solid var(--edge);text-transform:capitalize}
+#found small{color:#77cfff}
+#found{height:110px;overflow-y:auto;scrollbar-gutter:stable;overflow-anchor:none;overscroll-behavior:contain;background:#101415;border:1px solid var(--edge);border-radius:10px;margin:6px 0 12px}
+#found:empty::before{content:attr(data-empty);display:grid;place-items:center;height:100%;padding:0 10px;text-align:center;color:var(--muted);font-size:14px}
+#question{font:inherit;resize:vertical;width:100%;background:#101415;color:inherit;border:1px solid #495457;border-radius:8px;padding:10px;margin:6px 0}
+#analyze{background:#c9bdff;color:#201842;width:100%;margin-top:8px}
+#astraStatus{color:#c9bdff}
+#analysis{border-top:1px solid var(--edge);padding:16px 18px;overflow-wrap:anywhere}
+#analysis canvas{margin:14px 0;border-radius:10px}
+#analysis li{color:var(--muted);margin:4px 0}
+#analysis strong{color:white}
+#overview,#answer{font-size:16px;color:#edf0f1;white-space:pre-wrap}
+#voice{border-radius:16px;background:#191e20;border:1px solid var(--edge);margin-bottom:20px;padding:15px 18px}
+#voice .row{flex-wrap:wrap}
+#voiceState{color:var(--mint);font-weight:600;margin-left:9px}
+#voice p{margin:6px 0 0}
+#voiceCaption{overflow-wrap:anywhere;color:#eff8f5}
+#voiceError{color:#ffb48b}
+#voice button{padding:8px 12px}
+</style>
+<main>
+<header><div class="brand"><svg width="33" height="33" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6"><rect x="2" y="5" width="28" height="22" rx="9"/><path d="M11 13v6m10-6v6" stroke-linecap="round"/></svg>Kino</div><small id="live">CONNECTING</small></header>
+<h1>Camera & voice</h1>
+<section id="voice">
+ <div class="row"><div><small>HEY KINO</small><span id="voiceState" role="status">Connecting…</span></div>
+ <div class="actions"><button id="sleepVoice" disabled>End chat</button><button id="toggleVoice" disabled>Microphone</button></div></div>
+ <p id="voiceCaption"></p><p id="voiceError"></p>
+ <div id="webSources"></div>
+ <p id="voiceHint">Wake detection runs on the Pi. After the greeting, audio goes to OpenAI. API charges apply.</p>
+</section>
+<div class="grid">
+<section class="stage">
+<div id="frame"><canvas width="960" height="540" aria-label="Live camera with automatic detection labels"></canvas><div id="notice">Connecting to camera…</div></div>
+<div class="foot"><small id="stats">IMX219</small><label><input type="checkbox" id="full" autocomplete="off"> Full resolution (slower)</label><button id="rotate">Rotate 180°</button></div>
+<section id="analysis" hidden>
+ <div class="row"><strong>Astra Vision</strong><small id="captured"></small></div>
+ <p id="answer"></p><p id="overview"></p>
+ <canvas width="960" height="540" id="still" aria-label="Analyzed frame with approximate object boxes"></canvas>
+ <ol id="items"></ol>
+ <small>Approximate positions on the captured frame</small>
+</section>
+</section>
+<aside>
+<div class="eyebrow">CAMERA MODE</div>
+<div class="tabs"><button data-mode="view">View</button><button data-mode="face">Face</button><button data-mode="object">Detect</button><button data-mode="astra">Astra</button></div>
+<p id="hint"></p>
+<div class="row" id="localStats"><span id="metric">Target</span><span id="status">Waiting</span></div>
+<section id="astraTools" hidden>
+ <small>GPT-6.3 ASTRA · OPENAI API</small>
+ <p>Each analysis sends one frame and your question to OpenAI. API charges apply.</p>
+ <label for="question">Question (optional)</label>
+ <textarea id="question" rows="2" maxlength="350" placeholder="Where is my phone?"></textarea>
+ <select id="cadence" aria-label="Analysis frequency">
+  <option value="1">One frame</option>
+  <option value="5">5 frames · 15 s apart</option>
+ </select>
+ <button id="analyze" disabled>Analyze frame</button>
+ <p id="astraStatus" role="status"></p>
+ <button id="recheck">Check API key</button>
+</section>
+<div id="objectTools" hidden>
+<p id="objectInfo">Objects in view</p>
+<div class="row"><label for="threshold">Minimum confidence</label><output id="cutoff">35%</output></div>
+<input id="threshold" type="range" min="35" max="95" step="5" value="35">
+<div id="found" role="region" aria-labelledby="objectInfo" tabindex="0" data-empty="Scanning the scene…"></div>
+</div>
+<div id="ranges" hidden>
+<div class="row" style="margin:10px 0"><label for="pan">Yaw range</label><select id="pan"><option>10</option><option selected>30</option><option>60</option><option>90</option></select></div>
+<div class="row"><label for="tilt">Pitch range</label><select id="tilt"><option>10</option><option>20</option><option>30</option></select></div>
+<p><label><input type="checkbox" id="recover" checked> Brief turn toward an exit edge</label></p>
+</div>
+<p id="followHint" role="status"></p>
+<div id="startPose" hidden>
+ <label for="poseChoice">Starting pulses · pitch / yaw</label>
+ <select id="poseChoice" autocomplete="off">
+  <option value="">Choose a position…</option>
+  <option value="home">Startup · 735 / 1500 µs</option>
+  <option value="previous">Previous · 795 / 1405 µs</option>
+  <option value="center">Center · 1500 / 1500 µs</option>
+ </select>
+ <p>The head may move immediately. Check clearance before holding.</p>
+ <button id="setPose" disabled>Hold selected position</button>
+</div>
+<button id="hold" hidden>Hold last pose</button>
+<p><label><input type="checkbox" id="autoFace" disabled> Auto-follow faces</label></p>
+<button id="arm" disabled>Follow from here</button>
+<button id="stop">■ &nbsp; Stop motors</button>
+<hr>
+<div class="row"><strong>Head movement</strong><small id="motion">OFF</small></div>
+<p><label><input type="checkbox" id="nods" disabled> Nod and turn while speaking</label></p>
+<p>Manual movement starts from the displayed command. Hold within ±10, then tap per step. Use 1× near an endpoint and stop before binding or cable tension.</p>
+<div class="row"><label for="axis">Axis</label><select id="axis"><option value="yaw">Yaw · horizontal</option><option value="pitch">Pitch · vertical</option></select></div>
+<div class="row" id="stepRow"><label for="size">Step size</label><select id="size" disabled autocomplete="off">
+<option value="1">1 × · 5 µs</option><option value="2">2 × · 10 µs</option>
+<option value="5">5 × · 25 µs</option><option value="10">10 × · 50 µs</option>
+</select></div>
+<div class="actions" id="jog"><button id="minus" disabled>← Left</button><button id="plus" disabled>Right →</button></div>
+<small id="position"></small>
+<p><label><input type="checkbox" id="calibrate" autocomplete="off"> Calibrate travel</label></p>
+<div id="calInfo" hidden>
+Each tap moves only the selected axis. Values show commands. The controller cannot detect contact or measure actual travel.
+<p>Reported endpoints (reference only)<br>
+Left +112 · 2060 µs &nbsp; Right −168 · 660 µs<br>
+Up +13 · 1435 µs &nbsp; Down +239 · 305 µs</p>
+<p>Auto-follow uses pitch +18 to +200 and yaw −163 to +107. Manual calibration can go beyond these values.</p>
+<button id="mark" disabled>Save clear position</button>
+<small id="marks"></small>
+</div>
+<p id="msg" role="status"></p>
+<details><summary>Direction settings</summary>
+<p>If the head turns away, stop and reverse that axis before enabling follow again.</p>
+<div class="actions"><button id="pitch">Pitch</button><button id="yaw">Yaw</button></div>
+</details>
+</aside>
+</div>
+<p>Live preview stays local · Visual voice questions and Astra analyses send snapshots to OpenAI · Press Esc to stop motors</p>
+</main>
+<script>
+const $=id=>document.getElementById(id), canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
+const viewer=crypto.randomUUID()
+let state={},bitmap,errorUntil=0
+let configured=false,session=null,astraActive=false
+const report=text=>$('astraStatus').textContent=text
+function syncAstra(){
+ $('analyze').disabled=!configured||!astraActive
+ $('question').disabled=$('cadence').disabled=!!session
+ $('analyze').textContent=session?'Stop analysis':$('cadence').value==='1'?'Analyze frame':'Analyze 5 frames'
+ $('recheck').hidden=configured
+}
+async function checkAstra(){
+ report('Checking the Pi…')
+ try{
+  const r=await fetch('/astra/status')
+  if(!r.ok)throw Error()
+  configured=(await r.json()).configured
+  report(configured?'Ready. No upload until you click Analyze.':'Run Astra-Key.cmd on this PC, then check again.')
+ }catch{configured=false;report('Unable to contact Astra service on the Pi.')}
+ syncAstra()
+}
+function cancelAnalysis(){
+ if(!session)return
+ const old=session;session=null
+ old.abort()
+ report('Stopped. A submitted request may still be billed.')
+ syncAstra()
+}
+function renderResult(data){
+ $('overview').textContent=data.overview
+ $('answer').textContent=data.answer
+ const c=$('still').getContext('2d')
+ c.strokeStyle='#c9bdff';c.lineWidth=3;c.font='bold 18px system-ui'
+ $('items').replaceChildren(...data.objects.map(({label,location,box},i)=>{
+   const li=document.createElement('li'),name=document.createElement('strong')
+   name.textContent=label;li.append(name,' — '+location)
+   if(box.length===4){
+    const [x,y,x2,y2]=box.map((v,n)=>v*(n%2 ? .54 : .96))
+    c.strokeRect(x,y,x2-x,y2-y)
+    const a=Math.min(925,x),b=Math.min(511,y)
+    c.fillStyle='#c9bdff';c.fillRect(a,b,34,28)
+    c.fillStyle='#201842';c.fillText(String(i+1),a+6,b+21)
+   }
+   return li
+ }))
+}
+async function runAnalysis(){
+ if(session){cancelAnalysis();return}
+ if(!configured||!astraActive||!bitmap||document.hidden)return
+ const job=session=new AbortController()
+ const count=Number($('cadence').value),question=$('question').value.trim()
+ syncAstra()
+ try{
+  for(let n=1;n<=count;n++){
+   if(job.signal.aborted||document.hidden||!astraActive)return
+   const start=Date.now(),seq=state.seq
+   $('still').getContext('2d').drawImage(bitmap,0,0)
+   $('captured').textContent='SNAPSHOT · '+new Date().toLocaleTimeString()
+   $('items').replaceChildren();$('overview').textContent='';$('answer').textContent=''
+   $('analysis').hidden=false
+   report('Analyzing frame '+n+' of '+count+'…')
+   const response=await fetch('/astra/analyze',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({seq,question}),signal:job.signal})
+   const result=await response.json()
+   if(job.signal.aborted)return
+   if(!response.ok)throw Error(result.error||'Request failed')
+   renderResult(result)
+   report(n===count?'Analysis complete. See the snapshot below the live video.':'Next frame pending. Stop analysis to cancel.')
+   if(n<count)await new Promise(resolve=>setTimeout(resolve,Math.max(0,15000-(Date.now()-start))))
+  }
+ }catch(e){if(!job.signal.aborted)report(e.message)}
+ finally{if(session===job){session=null;syncAstra()}}
+}
+$('analyze').onclick=runAnalysis
+$('cadence').onchange=syncAstra
+$('recheck').onclick=checkAstra
+async function control(action,extra={}){
+  try{
+    const res=await fetch('/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,viewer,...extra}),keepalive:true})
+    if(!res.ok){
+      const message=await res.text()
+      throw Error(message)
+    }
+    errorUntil=0
+    return true
+  }catch(e){$('msg').textContent=e.message;errorUntil=Date.now()+3000;return false}
+}
+let held=null,stepRequest=null
+function endJog(){held=null}
+async function stop(){
+ motionChange++
+ endJog()
+ if(stepRequest)await stepRequest
+ await control('stop')
+}
+function labelButtons(){
+ const yaw=$('axis').value==='yaw'
+ $('minus').textContent=yaw?'← Left':'↑ Up'
+ $('plus').textContent=yaw?'Right →':'↓ Down'
+}
+$('axis').onchange=()=>{endJog();errorUntil=0;labelButtons();showMarks()}
+$('size').onchange=endJog
+function readout(s,axis){
+ const raw=s.position[axis==='pitch'?0:1],step=raw*s[axis]
+ return (axis===$('axis').value?'▶ ':'  ')+axis.toUpperCase()+' '+(step>0?'+':'')+step+' · '+(1500+5*raw)+' µs'
+}
+let saved={}
+try{saved=JSON.parse(localStorage.getItem('kino-marks-v1')||'{}')||{}}catch{}
+function showMarks(){
+ const a=$('axis').value, m=saved[a]||{}
+ $('marks').textContent='Saved commands (µs) · '+(m.low??'—')+' / '+(m.high??'—')+' · notes only'
+}
+$('calibrate').onchange=()=>{
+ endJog();$('calInfo').hidden=!$('calibrate').checked;showMarks()
+ if($('calibrate').checked){
+  control('nods',{enabled:false})
+  control('auto_face',{enabled:false})
+ }
+}
+$('mark').onclick=()=>{
+ const a=$('axis').value,v=state.position[a==='pitch'?0:1]
+ if(!state.manual||!v||held||stepRequest)return
+ const pulse=1500+5*v
+ const marks=saved[a]??={}
+ if(marks.low==null&&marks.high==null)marks.low=pulse
+ else{
+  const other=marks.low??marks.high
+  marks.high=Math.max(marks.high??other,pulse)
+  marks.low=Math.min(other,pulse)
+ }
+ localStorage.setItem('kino-marks-v1',JSON.stringify(saved));showMarks()
+}
+async function jog(sign){
+ if(held||stepRequest||document.hidden||!state.seq)return
+ const token=held={}
+ const axis=$('axis').value
+ let first=true
+ while(held===token){
+  const calibrate=$('calibrate').checked
+  const size=Number($('size').value)
+  // On this linkage positive yaw is left. Keep face steering independent.
+  stepRequest=control('step',{sign:axis==='yaw'?-sign:sign,axis,first,calibrate,size,seq:state.seq})
+  const ok=await stepRequest
+  stepRequest=null
+  if(!ok||calibrate){endJog();break}
+  await new Promise(resolve=>setTimeout(resolve,first?340:165))
+  first=false
+ }
+}
+for(const [id,sign] of [['minus',-1],['plus',1]]){
+ const b=$(id)
+ b.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return
+  b.setPointerCapture(e.pointerId);jog(sign)
+ }
+ b.oncontextmenu=e=>e.preventDefault()
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=b.onblur=endJog
+ b.onkeydown=e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();if(!e.repeat)jog(sign)}}
+ b.onkeyup=endJog
+}
+window.addEventListener('blur',endJog)
+$('stop').onclick=stop
+let motionChange=0
+$('autoFace').onchange=async()=>{
+ const enabled=$('autoFace').checked, change=++motionChange
+ if(enabled&&state.manual){
+  endJog()
+  if(stepRequest)await stepRequest
+  if(change!==motionChange||!await control('detach'))return
+ }
+ if(change===motionChange)await control('auto_face',{enabled})
+}
+$('nods').onchange=()=>control('nods',{enabled:$('nods').checked})
+$('threshold').oninput=()=>{if(bitmap){draw();update()}}
+$('hold').onclick=()=>control('hold',{position:state.position})
+$('poseChoice').onchange=()=>{$('setPose').disabled=!$('poseChoice').value}
+$('setPose').onclick=async()=>{
+ const option=$('poseChoice').value
+ if(!option||state.armed||state.black||document.hidden)return
+ $('setPose').disabled=true
+ const position=option==='home'?[-153,0]:option==='previous'?[-141,-19]:[0,0]
+ await control('start_pose',{position,seq:state.seq})
+ $('poseChoice').value=''
+}
+$('arm').onclick=()=>state.armed&&!state.manual?control('pause'):control('arm',{pitchRange:Number($('tilt').value),yawRange:Number($('pan').value),recovery:$('recover').checked})
+for(const id of ['pitch','yaw'])$(id).onclick=()=>control(id)
+$('rotate').onclick=()=>{control('rotate')}
+const modes=document.querySelectorAll('[data-mode]')
+modes.forEach(b=>b.onclick=()=>{control(b.dataset.mode)})
+onkeydown=e=>{if(e.key==='Escape')stop()}
+async function detach(){
+ cancelAnalysis()
+ endJog()
+ if(stepRequest)await stepRequest
+ await control('detach')
+}
+onpagehide=detach
+document.onvisibilitychange=()=>{if(document.hidden)detach()}
+function visibleObjects(){
+ return (state.objects||[]).filter(d=>Math.round(d.score*100)>=Number($('threshold').value))
+}
+let summary=''
+function showDetections(s){
+ const items=visibleObjects()
+ $('cutoff').textContent=$('threshold').value+'%'
+ $('status').textContent=s.detector_error?'Unavailable':s.detected_seq==null?'Scanning':String(items.length)
+ $('found').dataset.empty=s.detector_error?'Detector unavailable.':s.detected_seq==null?'Scanning the scene…':
+   s.objects.length?'Try a lower confidence threshold.':'No recognized objects in view.'
+ const key=JSON.stringify(items.map(d=>[d.label,d.score]))
+ if(key===summary)return
+ summary=key
+ $('found').replaceChildren(...items.map(d=>{
+   const row=document.createElement('div'),score=document.createElement('small')
+   row.className='row';row.textContent=d.label
+   score.textContent=Math.round(d.score*100)+'%'
+   row.append(score);return row
+ }))
+}
+function draw(){
+ const full=!!state.preview_seq
+ const width=full?3280:960,height=full?2464:540
+ if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+ ctx.setTransform(1,0,0,1,0,0)
+ if(full&&state.flip)ctx.setTransform(-1,0,0,-1,width,height)
+ ctx.drawImage(bitmap,0,0)
+ if(full)ctx.setTransform(width/960,0,0,height/720,0,height/8)
+ if(state.mode==='object'||state.mode==='face'){
+   ctx.save()
+   ctx.font='bold 17px system-ui'
+   for(const {box:[x,y,w,h],score,label} of visibleObjects()){
+     const title=label+' '+Math.round(score*100)+'%'
+     const width=ctx.measureText(title).width+14
+     const top=y>26?y-26:y, left=Math.min(x,960-width)
+     ctx.lineWidth=2;ctx.strokeStyle='#77cfff';ctx.strokeRect(x,y,w,h)
+     ctx.fillStyle='#77cfff';ctx.fillRect(left,top,width,26)
+     ctx.fillStyle='#081b28';ctx.fillText(title,left+7,top+19)
+   }
+   ctx.restore()
+ }
+ const box=state.mode==='face'?state.box:null
+ if(!box)return
+ ctx.strokeStyle='#85ffca';ctx.lineWidth=3;ctx.shadowColor='#000';ctx.shadowBlur=5
+ ctx.strokeRect(...box)
+ const [x,y,w,h]=box
+ ctx.fillStyle='#85ffca';ctx.beginPath();ctx.arc(x+w/2,y+h/2,4,0,2*Math.PI);ctx.fill();ctx.shadowBlur=0
+}
+function update(){
+ const s=state
+ $('notice').textContent=s.black?'Black camera signal · Recovering…':''
+ $('live').className='on';$('live').textContent='LIVE'
+ $('stats').textContent=canvas.width+' × '+canvas.height+'  /  Processing '+s.fps+' FPS'
+ $('full').disabled=s.mode==='astra'
+ $('motion').textContent=s.nodding?'NODDING':s.boot_scan?'SCANNING':s.manual?'MANUAL':s.recovering?'RECOVERING':s.searching?'HOLDING':s.armed?'FOLLOWING':'OFF'
+ $('nods').disabled=s.nods===undefined||$('calibrate').checked
+ $('nods').checked=!!s.nods
+ const tracking=s.armed&&!s.manual
+ $('autoFace').checked=!!s.auto_follow
+ $('autoFace').disabled=s.mode!=='face'||$('calibrate').checked||(tracking&&!s.boot_scan&&!s.boot_follow&&!s.nodding)
+ const objectMode=s.mode==='object'
+ if(astraActive!==(s.mode==='astra')){
+   astraActive=s.mode==='astra'
+   $('localStats').hidden=astraActive
+   $('astraTools').hidden=!astraActive
+   if(astraActive){configured=false;syncAstra();checkAstra()}
+   else{cancelAnalysis();$('analysis').hidden=true;$('cadence').value='1'}
+ }
+ $('ranges').hidden=s.mode!=='face'
+ $('arm').hidden=s.mode!=='face'
+ $('followHint').hidden=objectMode||astraActive
+ $('objectTools').hidden=!(objectMode||s.mode==='face')
+ $('metric').textContent=objectMode?'Objects detected':'Target'
+ if(objectMode||s.mode==='face')showDetections(s)
+ $('pan').disabled=$('tilt').disabled=$('recover').disabled=tracking
+ $('minus').disabled=$('plus').disabled=$('axis').disabled=tracking
+ const axis=$('axis').value
+ const value=s.position[axis==='pitch'?0:1]*s[axis]
+ $('position').textContent=(s.armed?'Commanded':'Starting command')+'\n'+readout(s,'pitch')+'\n'+readout(s,'yaw')
+ $('axis').disabled=tracking
+ $('size').disabled=tracking||!s.step_sizes
+ $('calibrate').disabled=tracking||!s.calibration
+ $('mark').disabled=!s.manual||!value
+ const calibrating=$('calibrate').checked
+ $('hold').hidden=s.armed||!s.remembered
+ $('startPose').hidden=s.mode!=='face'||s.armed||s.remembered||s.black
+ $('arm').disabled=!s.held_start||(!tracking&&(!s.ready||!s.manual||calibrating))
+ if(s.boot_scan||s.boot_follow||s.nodding)$('arm').disabled=true
+ $('arm').textContent=s.boot_scan?'Scanning for a face':s.boot_follow?'Automatic face lock':tracking?'Pause follow':'Follow from here'
+ $('followHint').textContent=!s.held_start?'Stop motors to activate the tracking update.':
+   calibrating?'Uncheck Calibrate travel to enable follow.':
+   s.mode==='face'&&s.manual?'Manual hold. Enable Auto-follow faces to release this hold and wait for a face.':
+   !s.armed&&!s.nods&&!s.auto_follow&&s.mode==='face'?'Automatic movement is off. Enable Auto-follow faces or Nod and turn while speaking.':
+   s.auto_follow&&s.mode==='face'&&!s.armed&&s.remembered?'Waiting for a steady face. Tracking starts automatically.':
+   !s.armed?(s.remembered?'Hold last pose commands pitch '+(1500+s.position[0]*5)+' µs and yaw '+(1500+s.position[1]*5)+' µs. The head may move if it shifted while off.':'Choose and hold a starting position, then select Follow from here when a face is locked.'):
+   s.nodding?'Moving with speech. Face tracking takes priority.':
+   s.at_limit?'Reached '+s.at_limit+' range. Stop and adjust the starting pose or range.':
+   s.recovering?'Turning briefly toward the last visible edge.':
+   s.searching&&s.mode==='face'?'Holding still. Follow resumes automatically when a face is in view.':
+   s.boot_follow?'Auto-follow · Pitch +18 to +200 · Yaw −163 to +107':
+   tracking?'Following within ±'+s.span[1]+' yaw and ±'+s.span[0]+' pitch steps.':
+   s.mode==='view'?'Choose Face to enable follow.':
+   !s.box?'No face in view. Aim the camera at your face.':
+   !s.ready?'Waiting for a steady target…':
+   'Check clearance for ±'+$('pan').value+' yaw and ±'+$('tilt').value+' pitch steps from here.'
+ $('stop').className=s.armed?'on':''
+ if(!objectMode)$('status').textContent=s.mode==='view'?'Off':s.box?(s.ready?'Locked':'Detected'):'Searching'
+ $('hint').textContent={astra:'Ask about the scene or identify objects in a snapshot.',face:'Follow waits when you leave the frame and resumes on a visible face. It can switch people.',object:'Automatic object detection. Blue boxes show names and confidence. Detection does not steer the head.',view:'Live preview with automatic tracking off.'}[s.mode]
+ modes.forEach(b=>b.classList.toggle('active',b.dataset.mode===s.mode))
+ for(const id of ['pitch','yaw'])$(id).textContent=id.toUpperCase()+(s[id]<0?' −':' +')
+ if(Date.now()>errorUntil)$('msg').textContent=s.manual_travel!=='direct'?'Manual travel update pending. Stop motors to let the service restart.':s.message||(s.flat?'Very little detail in view. Check the lens and place a face or patterned object in front of it.':'')
+}
+async function loop(){
+ let delay=55
+ const started=performance.now()
+ if(!document.hidden){
+ try{
+   const path=$('full').checked?'/frame?full=1&after='+(state.preview_seq||0):'/frame'
+   const res=await fetch(path,{headers:{'X-Viewer':viewer},signal:AbortSignal.timeout(1800)})
+   if(res.status===204){setTimeout(loop,65);return}
+   if(!res.ok)throw Error()
+   const next=await createImageBitmap(await res.blob())
+    bitmap?.close();bitmap=next;state=JSON.parse(res.headers.get('X-State'));draw();update()
+    delay=Math.max(4,55-(performance.now()-started))
+ }catch(err){
+   console.warn('Camera preview failed',err)
+   cancelAnalysis()
+   $('notice').textContent='Waiting for camera · Reconnecting…'
+   endJog();$('minus').disabled=$('plus').disabled=true
+   $('live').textContent='OFFLINE';$('live').className='';$('arm').disabled=true;delay=750
+ }
+ }
+ setTimeout(loop,delay)
+}
+loop()
+let micEnabled=false, voiceRequest=0, lastSources=''
+async function voiceStatus(action){
+ const requestId=++voiceRequest
+ try{
+  const res=await fetch('/voice',action?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})}:{})
+  if(!res.ok)throw Error()
+  const v=await res.json()
+  if(requestId!==voiceRequest)return
+  micEnabled=v.enabled
+  $('voiceState').textContent=v.state
+  $('voiceCaption').textContent=v.caption
+  $('voiceError').textContent=v.error
+  const sources=JSON.stringify(v.sources||[])
+  if(sources!==lastSources){
+   lastSources=sources
+   $('webSources').replaceChildren(...(v.sources||[]).filter(s=>s.url.startsWith('https://')).map(s=>{
+    const link=document.createElement('a')
+    link.href=s.url;link.textContent=s.title;link.target='_blank';link.rel='noopener noreferrer'
+    link.style.cssText='display:block;color:#77cfff;overflow-wrap:anywhere'
+    return link
+   }))
+  }
+  $('toggleVoice').disabled=false
+  $('toggleVoice').textContent=v.enabled?'Turn mic off':'Turn mic on'
+  $('sleepVoice').disabled=!v.enabled||['Standby','Starting','Retrying','Mic off'].includes(v.state)
+  $('voiceHint').textContent=v.enabled?'Say “Hey Kino” to begin. Wake detection is local. OpenAI receives conversation audio and one snapshot per visual question. API charges apply. Say “Goodbye” or pause for '+v.timeout+' seconds to end.':'Microphone off. Turn it on to listen for “Hey Kino”.'
+ }catch{
+  if(requestId!==voiceRequest)return
+  $('voiceState').textContent='Voice offline'
+  $('voiceCaption').textContent=''
+  $('sleepVoice').disabled=$('toggleVoice').disabled=true
+ }
+}
+$('toggleVoice').onclick=()=>voiceStatus(micEnabled?'mute':'enable')
+$('sleepVoice').onclick=()=>voiceStatus('sleep')
+voiceStatus()
+setInterval(()=>{if(!document.hidden)voiceStatus()},900)
+</script>
+</html>
